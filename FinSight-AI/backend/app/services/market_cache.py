@@ -87,10 +87,6 @@ class CachedMarketService(YahooFinanceService):
             return super().get_stock_quote(symbol)
 
         except MarketDataError:
-
-            if not symbol.startswith("^"):
-                raise
-
             history = self.get_historical_data(
                 symbol,
                 "5d",
