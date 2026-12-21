@@ -1,4 +1,7 @@
 """Bounded in-process TTL cache; no fabricated or stale-on-error prices."""
+
+from app.services.yahoo_finance import MarketDataError
+from app.schemas.market import StockQuoteResponse
 from functools import wraps
 from threading import RLock
 from collections import OrderedDict
@@ -37,9 +40,55 @@ def cached(ttl):
     return decorate
 
 class CachedMarketService(YahooFinanceService):
-    @cached(120)
-    def get_stock_quote(self,symbol):
-        return super().get_stock_quote(symbol)
+        @cached(120)
+    def get_stock_quote(self, symbol):
+        try:
+            return super().get_stock_quote(symbol)
+
+        except MarketDataError:
+            symbol = self.normalize_symbol(symbol)
+
+            if not symbol.startswith("^"):
+                raise
+
+            history = self.get_historical_data(symbol, "5d")
+            records = history.data
+
+            latest = records[-1]
+
+            previous = (
+                records[-2].close
+                if len(records) >= 2
+                else None
+            )
+
+            change = (
+                round(latest.close - previous, 4)
+                if previous is not None
+                else None
+            )
+
+            change_percent = (
+                round(change / previous * 100, 4)
+                if previous and change is not None
+                else None
+            )
+
+            return StockQuoteResponse(
+                symbol=symbol,
+                name=symbol,
+                source="Yahoo Finance - Daily History",
+                market_state="DAILY BAR",
+                market_time=latest.date,
+                current_price=latest.close,
+                previous_close=previous,
+                price_change=change,
+                change_percent=change_percent,
+                open=latest.open,
+                day_high=latest.high,
+                day_low=latest.low,
+                volume=latest.volume,
+            )
     @cached(300)
     def get_historical_data(self,symbol,period="1mo"):
         return super().get_historical_data(symbol,period)
