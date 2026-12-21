@@ -9,7 +9,10 @@ from app.services.yahoo_finance import (
     MarketDataError,
 )
 
-from app.schemas.market import StockQuoteResponse
+from app.schemas.market import (
+    StockQuoteResponse,
+    CompanyInfoResponse,
+)
 
 
 _lock = RLock()
@@ -87,6 +90,7 @@ class CachedMarketService(YahooFinanceService):
             return super().get_stock_quote(symbol)
 
         except MarketDataError:
+
             history = self.get_historical_data(
                 symbol,
                 "5d",
@@ -153,9 +157,52 @@ class CachedMarketService(YahooFinanceService):
     @cached(900)
     def get_company_info(self, symbol):
 
-        return super().get_company_info(symbol)
+        symbol = self.normalize_symbol(symbol)
+
+        try:
+            return super().get_company_info(symbol)
+
+        except MarketDataError as original_error:
+
+            try:
+                response = self.search_stocks(
+                    symbol,
+                    limit=5,
+                )
+
+            except MarketDataError:
+                raise original_error
+
+            match = next(
+                (
+                    item
+                    for item in response.results
+                    if item.symbol.upper() == symbol
+                ),
+                None,
+            )
+
+            if match is None:
+                raise original_error
+
+            return CompanyInfoResponse(
+                symbol=symbol,
+                name=match.name,
+                source="Yahoo Finance - Search Metadata",
+                description=(
+                    "Full company fundamentals are unavailable. "
+                    "Only available search metadata is shown."
+                ),
+                sector=match.sector,
+                industry=match.industry,
+                exchange=match.exchange,
+                quote_type=match.quote_type,
+            )
 
     @cached(120)
     def search_stocks(self, query, limit=10):
 
-        return super().search_stocks(query, limit)
+        return super().search_stocks(
+            query,
+            limit,
+        )
