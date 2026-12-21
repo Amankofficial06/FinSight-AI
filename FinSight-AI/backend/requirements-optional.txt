@@ -1,0 +1,4 @@
+# Optional machine learning and sentiment models; downloads can be large.
+xgboost>=2,<4
+transformers>=4.45,<6
+torch>=2.4,<3

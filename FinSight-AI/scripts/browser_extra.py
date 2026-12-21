@@ -1,0 +1,33 @@
+from playwright.sync_api import sync_playwright,expect
+import uuid
+with sync_playwright() as p:
+    browser=p.chromium.launch(headless=True)
+    page=browser.new_page(viewport={"width":1440,"height":1000})
+    errors=[]
+    page.on("pageerror",lambda err:errors.append(str(err)))
+    page.goto("http://127.0.0.1:5173/stocks",wait_until="domcontentloaded")
+    expect(page.get_by_role("heading",name="Apple Inc.")).to_be_visible(timeout=90000)
+    expect(page.get_by_text("Company fundamentals",exact=True)).to_be_visible()
+    expect(page.get_by_text("Trailing P/E",exact=True)).to_be_visible(timeout=90000)
+    page.screenshot(path="finsight_stock_complete.png",full_page=True)
+    page.get_by_role("link",name="Compare & Screen",exact=True).click()
+    expect(page.get_by_role("heading",name="Compare & screen",exact=True)).to_be_visible(timeout=10000)
+    expect(page.locator("canvas").first).to_be_visible(timeout=90000)
+    page.get_by_role("link",name="Sentiment Analysis",exact=True).click()
+    expect(page.get_by_text("AAPL · Headlines",exact=True)).to_be_visible(timeout=90000)
+    page.get_by_role("link",name="Risk Analysis",exact=True).click()
+    page.get_by_role("button",name="Run analysis").click()
+    expect(page.locator("canvas").first).to_be_visible(timeout=90000)
+    page.get_by_role("link",name="Settings",exact=True).click()
+    page.get_by_role("button",name="Create account").click()
+    page.get_by_label("Username").fill("smoke_"+uuid.uuid4().hex[:8])
+    page.get_by_label("Password").fill("temporary-test-password")
+    page.get_by_role("button",name="Register",exact=True).click()
+    expect(page.get_by_text("Signed in as")).to_be_visible(timeout=15000)
+    page.get_by_role("link",name="Paper Trading",exact=True).click()
+    page.get_by_role("button",name="Simulate buy",exact=True).click()
+    expect(page.get_by_text("Simulated fill:",exact=False)).to_be_visible(timeout=90000)
+    expect(page.get_by_text("USD cash",exact=True)).to_be_visible(timeout=90000)
+    assert not errors, errors
+    print("EXTRA BROWSER SMOKE PASSED: completed stock quote/fundamentals, compare chart, news, risk/backtest, paper trade")
+    browser.close()

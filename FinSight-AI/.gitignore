@@ -1,0 +1,29 @@
+# Secrets
+.env
+*.pem
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.mypy_cache/
+
+# Node
+node_modules/
+dist/
+
+# Data and models
+data/*
+!data/.gitkeep
+trained_models/*
+!trained_models/.gitkeep
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+*.sqlite3
+*.sqlite3-*
+.env.local
+.env.*.local
